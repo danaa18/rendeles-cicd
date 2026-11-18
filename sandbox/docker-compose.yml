@@ -1,0 +1,62 @@
+# DevOps sandbox: verziókezelő (Gitea) + CI/CD szerver (Jenkins) + image registry.
+# Indítás: ./setup.sh  (vagy: docker compose up -d --build)
+name: devops-sandbox
+
+services:
+  gitea:
+    image: gitea/gitea:latest
+    container_name: gitea
+    restart: unless-stopped
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+      - GITEA__database__DB_TYPE=sqlite3
+      - GITEA__security__INSTALL_LOCK=true          # telepítő varázsló kihagyása
+      - GITEA__server__DOMAIN=localhost
+      - GITEA__server__ROOT_URL=http://localhost:3000/
+      - GITEA__server__SSH_PORT=2222
+      - GITEA__service__DISABLE_REGISTRATION=true
+      - GITEA__webhook__ALLOWED_HOST_LIST=*         # webhook a belső "jenkins" hosztra
+    ports:
+      - "3000:3000"
+      - "2222:22"
+    volumes:
+      - gitea-data:/data
+
+  jenkins:
+    build: ./jenkins
+    image: devops-sandbox/jenkins:local
+    container_name: jenkins
+    restart: unless-stopped
+    # Sandbox-egyszerűsítés: root, hogy elérje a host Docker socketjét.
+    user: root
+    environment:
+      - JENKINS_ADMIN_PASSWORD=${JENKINS_ADMIN_PASSWORD:-admin123}
+      - CASC_JENKINS_CONFIG=/var/jenkins_conf/casc.yaml
+      - JAVA_OPTS=-Djenkins.install.runSetupWizard=false -Dhudson.plugins.git.GitStatus.NOTIFY_COMMIT_ACCESS_CONTROL=disabled-for-polling
+    ports:
+      - "8080:8080"
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - gitea
+      - registry
+
+  registry:
+    image: registry:2
+    container_name: registry
+    restart: unless-stopped
+    ports:
+      - "5050:5000"
+    volumes:
+      - registry-data:/var/lib/registry
+
+volumes:
+  gitea-data:
+  jenkins-home:
+  registry-data:
+
+networks:
+  default:
+    name: devops-sandbox

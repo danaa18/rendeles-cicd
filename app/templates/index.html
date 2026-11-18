@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rendeléskezelő</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { margin-bottom: .2rem; }
+  .ver { color: #777; font-size: .85rem; }
+  section { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: .35rem; border-bottom: 1px solid #eee; text-align: left; }
+  input { padding: .3rem; }
+  input[type=number] { width: 4rem; }
+  button { padding: .4rem .9rem; cursor: pointer; }
+  .err { color: #b00020; } .ok { color: #1b7f3b; }
+</style>
+</head>
+<body>
+<h1>Rendeléskezelő</h1>
+<div class="ver">Verzió: <code>{{ version }}</code></div>
+
+<section>
+  <h2>Új rendelés</h2>
+  <p><input id="customer" placeholder="Név"> <input id="address" placeholder="Szállítási cím" size="35"></p>
+  <table id="products"><tr><th>Termék</th><th>Ár</th><th>Db</th></tr></table>
+  <p><button onclick="submitOrder()">Rendelés leadása</button> <span id="msg"></span></p>
+</section>
+
+<section>
+  <h2>Rendelések</h2>
+  <table id="orders"><tr><th>#</th><th>Vevő</th><th>Végösszeg</th><th>Státusz</th></tr></table>
+</section>
+
+<script>
+const fmt = n => n.toLocaleString('hu-HU') + ' Ft';
+async function loadProducts() {
+  const products = await (await fetch('/api/products')).json();
+  const t = document.getElementById('products');
+  products.forEach(p => {
+    const r = t.insertRow();
+    r.innerHTML = `<td>${p.name}</td><td>${fmt(p.price)}</td>` +
+      `<td><input type="number" min="0" value="0" data-id="${p.id}"></td>`;
+  });
+}
+async function loadOrders() {
+  const orders = await (await fetch('/api/orders')).json();
+  const t = document.getElementById('orders');
+  while (t.rows.length > 1) t.deleteRow(1);
+  orders.forEach(o => {
+    const r = t.insertRow();
+    [o.id, o.customer, fmt(o.total), o.status].forEach(v => r.insertCell().textContent = v);
+  });
+}
+async function submitOrder() {
+  const items = [...document.querySelectorAll('#products input')]
+    .filter(i => +i.value > 0)
+    .map(i => ({ product_id: +i.dataset.id, quantity: +i.value }));
+  const res = await fetch('/api/orders', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      customer: document.getElementById('customer').value,
+      address: document.getElementById('address').value, items })
+  });
+  const body = await res.json();
+  const msg = document.getElementById('msg');
+  if (res.ok) { msg.className = 'ok'; msg.textContent = `Rendelés #${body.id} rögzítve, fizetendő: ${fmt(body.total)}`; loadOrders(); }
+  else { msg.className = 'err'; msg.textContent = body.error; }
+}
+loadProducts(); loadOrders();
+</script>
+</body>
+</html>

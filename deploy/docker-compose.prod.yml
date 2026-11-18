@@ -1,0 +1,22 @@
+# Célkörnyezet ("production" a sandboxon belül).
+# A pipeline az IMAGE_TAG változóval adja meg, melyik buildet kell telepíteni.
+name: rendeles-prod
+
+services:
+  app:
+    image: localhost:5050/rendeles-app:${IMAGE_TAG:?IMAGE_TAG kötelező}
+    container_name: rendeles-prod
+    restart: unless-stopped
+    ports:
+      - "8000:5000"
+    volumes:
+      - rendeles-data:/data
+    networks:
+      - devops-sandbox
+
+volumes:
+  rendeles-data:
+
+networks:
+  devops-sandbox:
+    external: true
