@@ -16,7 +16,7 @@ services:
       - GITEA__server__ROOT_URL=http://localhost:3000/
       - GITEA__server__SSH_PORT=2222
       - GITEA__service__DISABLE_REGISTRATION=true
-      - GITEA__webhook__ALLOWED_HOST_LIST=jenkins,172.16.0.0/12,private  # a Docker belső hálózata (Jenkins)
+      - GITEA__webhook__ALLOWED_HOST_LIST=*         # webhook a belső "jenkins" hosztra
     ports:
       - "3000:3000"
       - "2222:22"

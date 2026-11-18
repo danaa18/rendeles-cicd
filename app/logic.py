@@ -14,7 +14,7 @@ PRODUCTS = {
 
 # Kedvezmény: ha a részösszeg eléri a határt, 10% kedvezmény jár.
 DISCOUNT_THRESHOLD = 10000
-DISCOUNT_RATE = 0.20
+DISCOUNT_RATE = 0.10
 # Kiszállítási díj: a küszöb alatt fizetendő.
 DELIVERY_FEE = 590
 FREE_DELIVERY_THRESHOLD = 5000
