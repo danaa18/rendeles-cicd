@@ -27,11 +27,15 @@ docker compose up -d --build
 
 wait_for "Gitea" "$GITEA_URL/api/healthz"
 
-echo "== 2. Gitea admin felhasználó"
-docker exec -u git gitea gitea admin user create --admin \
-  --username "$GITEA_USER" --password "$GITEA_PASS" \
-  --email "$GITEA_USER@sandbox.local" --must-change-password=false \
-  >/dev/null 2>&1 && echo "létrehozva: $GITEA_USER" || echo "már létezik: $GITEA_USER"
+echo "== 2. Gitea felhasználó"
+if docker exec -u git gitea gitea admin user list 2>/dev/null | awk '{print $2}' | grep -qx "$GITEA_USER"; then
+  echo "már létezik: $GITEA_USER"
+else
+  docker exec -u git gitea gitea admin user create --admin \
+    --username "$GITEA_USER" --password "$GITEA_PASS" \
+    --email "$GITEA_USER@sandbox.local" --must-change-password=false >/dev/null
+  echo "létrehozva: $GITEA_USER"
+fi
 
 echo "== 3. Repository"
 if curl -sf -o /dev/null -u "$GITEA_USER:$GITEA_PASS" "$GITEA_URL/api/v1/repos/$GITEA_USER/$REPO"; then
@@ -56,14 +60,22 @@ wait_for "Jenkins" "$JENKINS_URL/login"
 cat <<EOF
 
 Sandbox kész.
-  Gitea:     $GITEA_URL   ($GITEA_USER / $GITEA_PASS)
-  Jenkins:   $JENKINS_URL   (admin / \${JENKINS_ADMIN_PASSWORD:-admin123})
+  Gitea:     $GITEA_URL   (felhasználó: $GITEA_USER / $GITEA_PASS)
+  Jenkins:   $JENKINS_URL   (felhasználó: admin / \${JENKINS_ADMIN_PASSWORD:-admin123})
   Registry:  http://localhost:5050/v2/_catalog
   Alkalmazás (első sikeres pipeline után): http://localhost:8000
 
-Következő lépés – kód feltöltése (a projekt gyökeréből):
-  git init -b main
-  git add . && git commit -m "Első verzió"
-  git remote add origin $GITEA_URL/$GITEA_USER/$REPO.git
-  git push -u origin main
+  FIGYELEM: a Gitea és a Jenkins felhasználója különböző (devops != admin).
+
+Következő lépés – kód feltöltése a Giteába (ez indítja a pipeline-t):
+
+  a) Ha a projektet GitHubról klónoztad:
+       git remote add gitea $GITEA_URL/$GITEA_USER/$REPO.git
+       git push gitea main
+
+  b) Ha zipből csomagoltad ki (nincs még .git mappa):
+       git init -b main
+       git add . && git commit -m "Első verzió"
+       git remote add gitea $GITEA_URL/$GITEA_USER/$REPO.git
+       git push gitea main
 EOF
